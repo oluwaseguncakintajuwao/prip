@@ -2,7 +2,7 @@
 
 PRIP compares an asset manager's books with the custodian's records, finds where they disagree, and asks an AI to explain why. A person makes the final decision, and I keep score of how often the AI was right.
 
-**Status:** PRIP can create made-up records for both sides, plant known errors, find them with a SQL check, ask Claude to explain them and score the result against the answer key. A harder test, where some of the evidence is missing, is built and has not been scored yet.
+**Status:** PRIP can create made-up records for both sides, plant known errors, find them with a SQL check, ask Claude to explain them and score the result against the answer key. It has been tested twice, and the second test included months where the evidence was missing.
 
 Everything in this project is made up: the asset manager, the funds, the prices and the errors. It is a learning project and not investment advice.
 
@@ -55,15 +55,14 @@ Claude chooses the cause from a list of eleven, including "not enough evidence",
 
 ## Results so far
 
-| Measure | Result (seed 1) |
-| --- | --- |
-| Planted breaks handled correctly by the SQL check | 30 of 30 |
-| Clean months with a false alarm | 0 of 10 |
-| Claude's explanations marked Right | 29 of 30 |
+| Measure | Run 1 | Run 2 |
+| --- | --- | --- |
+| Planted breaks handled correctly by the SQL check | 30 of 30 | 39 of 39 |
+| Clean months with a false alarm | 0 of 10 | 0 of 10 |
+| Claude's explanations marked Right | 29 of 30 | 30 of 30 |
+| Admits it does not know when the evidence is missing | Not tested | 9 of 9 |
 
-A perfect score is expected from the check, because I wrote both the errors and the check. It shows that the check follows the rules in the break catalogue. It does not show how PRIP would do on real records.
-
-These results are from run 1, which had the 30 planted and 10 clean months only. Claude's score comes from an easy first test, with one known error in each month. The [results page](docs/Results.md) says what the score missed.
+A perfect score is expected from the check, because I wrote both the errors and the check. Claude's score is on made-up records with one known error in each month, so it does not show how PRIP would do on real ones. The [results page](docs/Results.md) says what the score missed and what still needs work.
 
 An earlier version of this project is kept at [prip-v0-archive](https://github.com/oluwaseguncakintajuwao/prip-v0-archive).
 
