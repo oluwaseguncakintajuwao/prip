@@ -3,7 +3,7 @@
 **Portfolio Risk Intelligence Platform**
 Author: Oluwasegun Chuks Akintajuwa
 Date: 25 December 2026
-Status: Planning. Nothing has been built yet.
+Status: In progress. See the [README](../README.md) for what works today.
 
 ## Why I am building this
 

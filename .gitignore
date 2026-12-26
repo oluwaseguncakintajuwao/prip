@@ -1,4 +1,10 @@
 .venv/
 .env
 __pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
 *.duckdb
+
+# Made by the generator, so there is no need to store it
+/data/
