@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from prip.generate import FUNDS, MONTHLY_FEE, OPENING_CASH, generate
+from prip.generate import FUNDS, OPENING_CASH, generate
 
 SEEDS = range(1, 21)
 FILES = ["positions.csv", "cash.csv", "entries.csv"]
@@ -98,4 +98,10 @@ def test_split_doubles_units_and_moves_no_cash(records):
 
 def test_fee_is_charged_once(records):
     fees = [e for e in records["custodian"]["entries.csv"] if e["kind"] == "fee"]
-    assert [Decimal(f["cash_usd"]) for f in fees] == [-MONTHLY_FEE]
+    assert len(fees) == 1
+    assert -120 <= Decimal(fees[0]["cash_usd"]) <= -60
+
+
+def test_nothing_is_waiting_when_a_clean_month_ends(records):
+    last_day = records["manager"]["cash.csv"][-1]["date"]
+    assert waiting(records, last_day) == []

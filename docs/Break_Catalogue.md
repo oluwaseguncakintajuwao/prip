@@ -19,6 +19,8 @@ Two conventions to keep in mind:
 
 - The manager records a trade on the day it is agreed. The custodian records it on the day it settles, which is one business day later.
 - Differences are always manager minus custodian. A negative number means the manager's books are lower.
+- Normal trades that have not settled yet are listed as "waiting to settle". They do not count as breaks or as false alarms. If one is still open after its settlement date, it becomes a break.
+- Because of this, a trade entered twice, never entered or booked to the wrong fund shows up as a break on its settlement date.
 
 ## The funds
 
@@ -132,4 +134,4 @@ Only "Right" counts towards the 80% target. "Left to a person" is reported on it
 
 ## Getting from 10 to 30
 
-The first test needs 30 planted breaks. I will plant each of the ten types three times, with different funds, dates and amounts. Some days will have no planted break at all, so that false alarms can be counted. The amounts on this page are examples and will not be reused in the test.
+The first test needs 30 planted breaks. I will plant each of the ten types three times, with different funds, dates and amounts. Each planted break gets its own month of records, so there is only one right answer per month. Another ten months have no planted break at all, so that false alarms can be counted. The amounts on this page are examples and will not be reused in the test.

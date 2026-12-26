@@ -2,7 +2,7 @@
 
 PRIP compares an asset manager's books with the custodian's records, finds where they disagree, and asks an AI to explain why. A person makes the final decision, and I keep score of how often the AI was right.
 
-**Status:** the first piece works. PRIP can create a month of made-up records for both sides. Planting the errors, the checks and the AI are not built yet.
+**Status:** the first two pieces work. PRIP can create made-up records for both sides, plant known errors in them and write the answer key. The checks and the AI are not built yet.
 
 Everything in this project is made up: the asset manager, the funds, the prices and the errors. It is a learning project and not investment advice.
 
@@ -25,10 +25,11 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 python -m prip.generate --seed 1
+python -m prip.plant --seed 1
 pytest
 ```
 
-The records are written to `data/manager` and `data/custodian`. The same seed always gives the same files.
+The first command that starts with `python -m` writes one clean month to `data/manager` and `data/custodian`. The second writes 40 test months to `data/cases` (30 with one planted error each and 10 clean) and the right answers to `data/answer_key.json`. The same seed always gives the same files.
 
 An earlier version of this project is kept at [prip-v0-archive](https://github.com/oluwaseguncakintajuwao/prip-v0-archive).
 

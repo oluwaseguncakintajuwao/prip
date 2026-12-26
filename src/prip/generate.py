@@ -4,7 +4,7 @@ Two sets of records are written: the manager's books and the custodian's
 records. They start from the same list of events, so they agree with each
 other except for trades that are still waiting to settle.
 
-No errors are planted here. That is the next step.
+No errors are planted here. That happens in plant.py.
 
 Run it with:  python -m prip.generate --seed 1
 """
@@ -12,7 +12,7 @@ Run it with:  python -m prip.generate --seed 1
 import argparse
 import csv
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -21,24 +21,23 @@ FIRST_DAY = date(2026, 11, 2)
 LAST_DAY = date(2026, 11, 30)
 OPENING_CASH = Decimal("500000.00")
 OPENING_RATE = Decimal("1.3700")  # Canadian dollars for one US dollar
-MONTHLY_FEE = Decimal("85.00")
 NUMBER_OF_TRADES = 12
 
 # Fund code: (type of fund, opening units, opening price in US dollars)
 FUNDS = {
-    "F01": ("US large companies", 1000, "480.00"),
-    "F02": ("US growth companies", 600, "500.00"),
-    "F03": ("US small companies", 1200, "210.00"),
-    "F04": ("Developed markets outside North America", 2000, "82.00"),
-    "F05": ("Emerging markets", 2400, "45.00"),
-    "F06": ("Broad US bonds", 2000, "99.00"),
-    "F07": ("Long-term US government bonds", 1200, "92.50"),
-    "F08": ("US corporate bonds", 1400, "108.00"),
-    "F09": ("US real estate", 1600, "88.00"),
-    "F10": ("Gold", 800, "240.00"),
+    "F01": ("US large companies", 1030, "480.00"),
+    "F02": ("US growth companies", 620, "500.00"),
+    "F03": ("US small companies", 1240, "210.00"),
+    "F04": ("Developed markets outside North America", 2130, "82.00"),
+    "F05": ("Emerging markets", 2410, "45.00"),
+    "F06": ("Broad US bonds", 2080, "99.00"),
+    "F07": ("Long-term US government bonds", 1350, "92.50"),
+    "F08": ("US corporate bonds", 1470, "108.00"),
+    "F09": ("US real estate", 1650, "88.00"),
+    "F10": ("Gold", 840, "240.00"),
 }
-SPLIT_FUND = "F02"  # has a 2-for-1 split part way through the month
-DIVIDENDS = {"F06": "0.32", "F07": "0.30", "F08": "0.41"}  # US dollars per unit
+SPLIT_FUNDS = ["F01", "F02", "F03", "F04", "F05"]  # one of these splits each month
+DIVIDEND_FUNDS = ["F06", "F07", "F08"]
 
 
 @dataclass(frozen=True)
@@ -55,6 +54,18 @@ class Event:
     fund: str
     units: int
     cash: Decimal
+
+
+@dataclass(frozen=True)
+class Month:
+    """Everything needed to write one side's records for a month."""
+
+    days: list[date]
+    opening_units: dict[str, int]
+    prices: dict[tuple[date, str], Decimal]
+    rates: dict[date, Decimal]
+    events: list[Event]
+    split_fund: str
 
 
 def round_to(amount: Decimal, places: str) -> Decimal:
@@ -76,13 +87,13 @@ def next_business_day(day: date) -> date:
     return day
 
 
-def make_prices(rng: random.Random, days: list[date], split_day: date) -> dict:
+def make_prices(rng: random.Random, days: list[date], split_fund: str, split_day: date) -> dict:
     """Move each fund's price up or down by at most 1% a day."""
     prices = {}
     for fund, (_, _, opening_price) in FUNDS.items():
         price = Decimal(opening_price)
         for day in days:
-            if fund == SPLIT_FUND and day == split_day:
+            if fund == split_fund and day == split_day:
                 price = price / 2
             change = Decimal(rng.randint(-100, 100)) / 10000
             price = round_to(price * (1 + change), "0.01")
@@ -100,53 +111,78 @@ def make_rates(rng: random.Random, days: list[date]) -> dict:
     return rates
 
 
-def units_on(events: list[Event], fund: str, day: date, by: str) -> int:
+def units_on(month: Month, fund: str, day: date, by: str) -> int:
     """Count the units of a fund at the end of a day.
 
     'by' is "trade_date" for the manager and "settle_date" for the custodian.
     """
-    changes = [e.units for e in events if e.fund == fund and getattr(e, by) <= day]
-    return FUNDS[fund][1] + sum(changes)
+    changes = [e.units for e in month.events if e.fund == fund and getattr(e, by) <= day]
+    return month.opening_units[fund] + sum(changes)
 
 
-def cash_on(events: list[Event], day: date, by: str) -> Decimal:
+def cash_on(month: Month, day: date, by: str) -> Decimal:
     """Work out the cash balance at the end of a day."""
-    return OPENING_CASH + sum(e.cash for e in events if getattr(e, by) <= day)
+    return OPENING_CASH + sum(e.cash for e in month.events if getattr(e, by) <= day)
 
 
-def make_events(rng: random.Random, days: list[date], prices: dict, split_day: date) -> list[Event]:
-    """Create the month's trades, split, dividends and fee."""
-    events = []
+def make_trade(rng: random.Random, day: date, fund: str, price: Decimal) -> Event:
+    """Create one trade of 1% to 5% of the fund's opening units."""
+    units = FUNDS[fund][1] * rng.randint(1, 5) // 100
+    kind = "buy"
+    if rng.randint(0, 1) == 0:
+        kind, units = "sell", -units
+    return Event(kind, day, next_business_day(day), fund, units, -units * price)
 
-    # Trades. Each one is 1% to 5% of the opening units. The split fund is left
-    # out so that no trade is waiting to settle on the day of the split.
-    tradable = [fund for fund in FUNDS if fund != SPLIT_FUND]
+
+def pick(rng: random.Random, items: list):
+    """Pick one item from a list."""
+    return items[rng.randint(0, len(items) - 1)]
+
+
+def sort_events(events: list[Event]) -> list[Event]:
+    """Put events in the order they were made."""
+    return sorted(events, key=lambda e: (e.trade_date, e.kind, e.fund))
+
+
+def make_month(seed: int) -> Month:
+    """Create one clean month. The same seed always gives the same month."""
+    rng = random.Random(seed)
+    days = business_days(FIRST_DAY, LAST_DAY)
+    split_fund = pick(rng, SPLIT_FUNDS)
+    split_day = pick(rng, days[3:-3])
+    pay_day = pick(rng, days[3:-3])
+    prices = make_prices(rng, days, split_fund, split_day)
+    rates = make_rates(rng, days)
+    opening_units = {fund: units for fund, (_, units, _) in FUNDS.items()}
+    events: list[Event] = []
+    month = Month(days, opening_units, prices, rates, events, split_fund)
+
+    # Trades. None are made on the last day, so nothing is waiting to settle
+    # when a clean month ends. The split fund is not traded, which keeps the
+    # split simple.
+    tradable = [fund for fund in FUNDS if fund != split_fund]
     for _ in range(NUMBER_OF_TRADES):
-        day = days[rng.randint(0, len(days) - 1)]
-        fund = tradable[rng.randint(0, len(tradable) - 1)]
-        units = FUNDS[fund][1] * rng.randint(1, 5) // 100
-        if rng.randint(0, 1) == 0:
-            units = -units  # a sale
-        kind = "buy" if units > 0 else "sell"
-        cash = -units * prices[day, fund]
-        events.append(Event(kind, day, next_business_day(day), fund, units, cash))
+        day = pick(rng, days[:-1])
+        fund = pick(rng, tradable)
+        events.append(make_trade(rng, day, fund, prices[day, fund]))
 
     # A 2-for-1 split doubles the units and moves no cash.
-    held = units_on(events, SPLIT_FUND, split_day, "settle_date")
-    zero = Decimal("0.00")
-    events.append(Event("split", split_day, split_day, SPLIT_FUND, held, zero))
+    held = units_on(month, split_fund, split_day, "settle_date")
+    events.append(Event("split", split_day, split_day, split_fund, held, Decimal("0.00")))
 
-    # Dividends are paid mid-month on the units the custodian holds that day.
-    pay_day = days[len(days) // 2]
-    for fund, per_unit in DIVIDENDS.items():
-        held = units_on(events, fund, pay_day, "settle_date")
-        cash = round_to(held * Decimal(per_unit), "0.01")
-        events.append(Event("dividend", pay_day, pay_day, fund, 0, cash))
+    # Dividends are paid on the units the custodian holds that day.
+    for fund in DIVIDEND_FUNDS:
+        per_unit = Decimal(rng.randint(20, 60)) / 100
+        held = units_on(month, fund, pay_day, "settle_date")
+        events.append(
+            Event("dividend", pay_day, pay_day, fund, 0, round_to(held * per_unit, "0.01"))
+        )
 
     # The custodian takes its fee on the last day.
-    events.append(Event("fee", days[-1], days[-1], "", 0, -MONTHLY_FEE))
+    fee = round_to(Decimal(rng.randint(6000, 12000)) / 100, "0.01")
+    events.append(Event("fee", days[-1], days[-1], "", 0, -fee))
 
-    return sorted(events, key=lambda e: (e.trade_date, e.kind, e.fund))
+    return replace(month, events=sort_events(events))
 
 
 def write_csv(path: Path, header: list[str], rows: list[list]) -> None:
@@ -157,29 +193,27 @@ def write_csv(path: Path, header: list[str], rows: list[list]) -> None:
         writer.writerows(rows)
 
 
-def write_records(
-    folder: Path, events: list[Event], days: list[date], prices: dict, rates: dict, by: str
-) -> None:
+def write_records(folder: Path, month: Month, by: str) -> None:
     """Write one side's records: positions, cash balances and entries."""
     folder.mkdir(parents=True, exist_ok=True)
 
     positions = []
-    for day in days:
+    for day in month.days:
+        rate = month.rates[day]
         for fund in FUNDS:
-            units = units_on(events, fund, day, by)
-            value_usd = units * prices[day, fund]
-            value_cad = round_to(value_usd * rates[day], "0.01")
-            positions.append(
-                [day, fund, units, prices[day, fund], value_usd, rates[day], value_cad]
-            )
+            units = units_on(month, fund, day, by)
+            price = month.prices[day, fund]
+            value_usd = units * price
+            value_cad = round_to(value_usd * rate, "0.01")
+            positions.append([day, fund, units, price, value_usd, rate, value_cad])
     header = ["date", "fund", "units", "price_usd", "value_usd", "usd_to_cad", "value_cad"]
     write_csv(folder / "positions.csv", header, positions)
 
-    balances = [[day, cash_on(events, day, by)] for day in days]
+    balances = [[day, cash_on(month, day, by)] for day in month.days]
     write_csv(folder / "cash.csv", ["date", "cash_usd"], balances)
 
     # Each side only lists what it has recorded by the last day.
-    recorded = [e for e in events if getattr(e, by) <= days[-1]]
+    recorded = [e for e in month.events if getattr(e, by) <= month.days[-1]]
     entries = [
         [number, e.kind, e.trade_date, e.settle_date, e.fund, e.units, e.cash]
         for number, e in enumerate(recorded, start=1)
@@ -189,15 +223,10 @@ def write_records(
 
 
 def generate(seed: int, out: Path) -> None:
-    """Create both sets of records. The same seed always gives the same files."""
-    rng = random.Random(seed)
-    days = business_days(FIRST_DAY, LAST_DAY)
-    split_day = days[len(days) // 3]
-    prices = make_prices(rng, days, split_day)
-    rates = make_rates(rng, days)
-    events = make_events(rng, days, prices, split_day)
-    write_records(out / "manager", events, days, prices, rates, by="trade_date")
-    write_records(out / "custodian", events, days, prices, rates, by="settle_date")
+    """Write both sets of records for one clean month."""
+    month = make_month(seed)
+    write_records(out / "manager", month, by="trade_date")
+    write_records(out / "custodian", month, by="settle_date")
 
 
 def main() -> None:
