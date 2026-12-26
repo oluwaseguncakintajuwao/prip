@@ -7,9 +7,14 @@ Status: Planning. Nothing has been built yet.
 
 ## Why I am building this
 
-I spent 13 years in banking operations. A lot of that time went into one question: do these two records agree, and if they do not, why? At Access Bank I built a reconciliation for 3,300 ATMs, and it cut the daily check from about 15 minutes per machine to under a minute.
+I spent 13 years in banking operations. A lot of that time went into two questions. Do these two numbers agree? If they do not, why?
 
-Investment teams ask the same question about portfolios. The manager keeps one set of books and the custodian (the bank that holds the assets) keeps another. When the two disagree, somebody has to find out why before anyone can trust the reported return. I am studying for CFA Level I, and I want to bring what I know from banking into that work.
+Two things I built at Access Bank came from those questions:
+
+- **A reconciliation for 3,300 ATMs.** It compared our records machine by machine, and it cut the daily check from about 15 minutes per machine to under a minute. This was about finding the difference.
+- **A budget vs actual model for more than 700 business units.** It replaced manual checks on 12 general ledgers, so each unit could see its spending against its budget. This was about explaining the difference, because a variance only helps a manager who knows what caused it.
+
+Investment teams need both. The manager keeps one set of books and the custodian (the bank that holds the assets) keeps another. When the two disagree, somebody has to find the difference and explain it before anyone can trust the reported return. I am studying for CFA Level I, and I want to bring what I know from banking into that work.
 
 ## What PRIP will do
 
@@ -49,7 +54,7 @@ These are my starting targets. I may change them, and if I do I will write down 
 | AI explanations with the right cause | At least 24 out of 30 (80%) |
 | Someone else can run it | One command, using only the README |
 
-The first version is due by 28 March 2027.
+I have not set a due date for the first version. I will publish it once it meets these targets.
 
 ## Rules I will keep
 
