@@ -1,4 +1,4 @@
-"""Mark the check's results against the answer key.
+"""Mark the check's results and Claude's explanations against the answer key.
 
 This is the only place where the results and the answer key meet.
 
@@ -6,16 +6,26 @@ Run it with:  python -m prip.score
 """
 
 import argparse
-import csv
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 
+from prip.explain import find_questions, read, write_question
 
-def read(path: Path) -> list[dict]:
-    """Read a CSV file into a list of rows."""
-    with path.open(encoding="utf-8") as file:
-        return list(csv.DictReader(file))
+# The cause and action Claude should choose for each planted error.
+EXPECTED = {
+    "B01": ("missed_dividend", "record_missing_entry"),
+    "B02": ("missed_split", "record_missing_entry"),
+    "B03": ("duplicate_trade", "reverse_extra_entry"),
+    "B04": ("missing_trade", "record_missing_entry"),
+    "B05": ("old_price", "correct_price"),
+    "B06": ("wrong_rate", "correct_exchange_rate"),
+    "B07": ("missed_fee", "record_missing_entry"),
+    "B08": ("swapped_digits", "confirm_and_correct_opening_balance"),
+    "B09": ("wrong_fund", "move_trade_to_right_fund"),
+    "B10": ("waiting_to_settle", "do_nothing"),
+}
 
 
 def score(data: Path) -> list[dict]:
@@ -52,6 +62,44 @@ def score(data: Path) -> list[dict]:
     return marks
 
 
+def entry_ids(question: str) -> set[str]:
+    """Return the entry IDs that Claude was shown, such as M4 or C9."""
+    return set(re.findall(r"^[MC][0-9]+(?=,)", question, flags=re.MULTILINE))
+
+
+def score_explanations(data: Path) -> list[dict]:
+    """Mark Claude's answers using the four scores in the break catalogue."""
+    key = json.loads((data / "answer_key.json").read_text(encoding="utf-8"))
+    saved = json.loads((data / "results" / "explanations.json").read_text(encoding="utf-8"))
+    days = find_questions(data)
+
+    marks = []
+    for planted in key:
+        case, break_id = planted["case"], planted["break"]
+        if break_id == "clean":
+            continue
+        cause, action = EXPECTED[break_id]
+        # An answer to an older question does not count, for example after new
+        # test months were made with another seed.
+        current = write_question(data, case, days[case]) if case in days else None
+        if case not in saved or saved[case]["question"] != current:
+            mark, chosen = "Not asked", ""
+        else:
+            answer = saved[case]["answer"]
+            chosen = answer["cause"]
+            invented = set(answer["entries"]) - entry_ids(saved[case]["question"])
+            if chosen == "not_enough_evidence":
+                mark = "Left to a person"
+            elif chosen != cause or invented:
+                mark = "Wrong"
+            elif (answer["fund"], answer["action"]) != (planted["fund"], action):
+                mark = "Partly right"
+            else:
+                mark = "Right"
+        marks.append({"case": case, "break": break_id, "mark": mark, "chosen": chosen})
+    return marks
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Mark the results against the answer key.")
     parser.add_argument("--data", type=Path, default=Path("data"), help="folder to work in")
@@ -64,6 +112,15 @@ def main() -> None:
     for mark in marks:
         if not mark["right"]:
             print(f"  Wrong: {mark['case']} ({mark['break']})")
+
+    if (args.data / "results" / "explanations.json").exists():
+        marks = score_explanations(args.data)
+        print("\nClaude's explanations")
+        for name in ["Right", "Partly right", "Wrong", "Left to a person", "Not asked"]:
+            print(f"  {name + ':':<18}{sum(m['mark'] == name for m in marks)} of {len(marks)}")
+        for mark in marks:
+            if mark["mark"] not in ("Right", "Not asked"):
+                print(f"  {mark['mark']}: {mark['case']} ({mark['break']}), chose {mark['chosen']}")
 
 
 if __name__ == "__main__":

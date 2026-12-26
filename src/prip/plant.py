@@ -49,6 +49,7 @@ class Answer:
 
     first_seen: date  # the first day the check can see the error
     differences: list[Difference]
+    fund: str  # the fund the error is about, or "none"
     cause: str
     action: str
 
@@ -79,6 +80,7 @@ def missed_dividend(rng: random.Random, month: Month) -> Planted:
     answer = Answer(
         event.trade_date,
         [Difference("cash", "", -event.cash)],
+        event.fund,
         f"The {event.fund} dividend of ${event.cash:,.2f} is missing from the manager's books.",
         "Record the dividend.",
     )
@@ -91,6 +93,7 @@ def missed_split(rng: random.Random, month: Month) -> Planted:
     answer = Answer(
         event.trade_date,
         [Difference("units", event.fund, Decimal(-event.units))],
+        event.fund,
         f"The 2-for-1 split in {event.fund} was not applied in the manager's books.",
         f"Add {event.units:,} units. No cash moves.",
     )
@@ -106,6 +109,7 @@ def duplicate_trade(rng: random.Random, month: Month) -> Planted:
             Difference("units", event.fund, Decimal(event.units)),
             Difference("cash", "", event.cash),
         ],
+        event.fund,
         f"The {event.fund} {WORDS[event.kind]} made on {event.trade_date} was entered twice.",
         "Reverse the second entry.",
     )
@@ -121,6 +125,7 @@ def missing_trade(rng: random.Random, month: Month) -> Planted:
             Difference("units", event.fund, Decimal(-event.units)),
             Difference("cash", "", -event.cash),
         ],
+        event.fund,
         f"The {event.fund} {WORDS[event.kind]} settled on {event.settle_date} was never entered "
         "in the manager's books.",
         f"Enter the trade with its original date, {event.trade_date}.",
@@ -141,6 +146,7 @@ def old_price(rng: random.Random, month: Month) -> Planted:
     answer = Answer(
         day,
         [Difference("price", fund, old - right)],
+        fund,
         f"The manager's {fund} price was not updated and is still the price from {before}.",
         f"Load the {day} price of ${right} and value the holding again.",
     )
@@ -160,6 +166,7 @@ def wrong_rate(rng: random.Random, month: Month) -> Planted:
     answer = Answer(
         day,
         [Difference("rate", "", old - right)],
+        "none",
         f"The manager used the exchange rate from {before}.",
         f"Correct the {day} rate to {right} and convert every fund again.",
     )
@@ -172,6 +179,7 @@ def missed_fee(rng: random.Random, month: Month) -> Planted:
     answer = Answer(
         event.trade_date,
         [Difference("cash", "", -event.cash)],
+        "none",
         f"The custodian's monthly fee of ${-event.cash:,.2f} is missing from the manager's books.",
         "Record the fee as an expense.",
     )
@@ -191,6 +199,7 @@ def swapped_digits(rng: random.Random, month: Month) -> Planted:
     answer = Answer(
         month.days[0],
         [Difference("units", fund, Decimal(wrong - right))],
+        fund,
         f"The {fund} opening balance was most likely typed as {wrong:,} in place of {right:,}.",
         "Confirm against the source document, then correct the balance.",
     )
@@ -208,6 +217,7 @@ def wrong_fund(rng: random.Random, month: Month) -> Planted:
             Difference("units", event.fund, Decimal(-event.units)),
             Difference("units", wrong, Decimal(event.units)),
         ],
+        event.fund,
         f"The {event.fund} {WORDS[event.kind]} made on {event.trade_date} was booked to {wrong}.",
         f"Move the trade from {wrong} to {event.fund}. Cash is already right.",
     )
@@ -225,6 +235,7 @@ def waiting_to_settle(rng: random.Random, month: Month) -> Planted:
     answer = Answer(
         day,
         [Difference("units", fund, Decimal(trade.units)), Difference("cash", "", trade.cash)],
+        fund,
         f"The {fund} {WORDS[trade.kind]} made on {day} settles on {trade.settle_date}.",
         "Do nothing. Follow up only if it is still open after the settlement date.",
     )
@@ -269,6 +280,7 @@ def make_cases(seed: int, out: Path) -> None:
                 {"field": d.field, "fund": d.fund, "amount": str(d.amount)}
                 for d in answer.differences
             ]
+            entry["fund"] = answer.fund
             entry["cause"] = answer.cause
             entry["action"] = answer.action
         key.append(entry)
