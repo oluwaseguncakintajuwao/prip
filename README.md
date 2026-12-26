@@ -2,7 +2,7 @@
 
 PRIP compares an asset manager's books with the custodian's records, finds where they disagree, and asks an AI to explain why. A person makes the final decision, and I keep score of how often the AI was right.
 
-**Status:** PRIP can create made-up records for both sides, plant known errors, find them with a SQL check, ask Claude to explain them and score the result against the answer key. The next step is a harder test, where some of the evidence is missing.
+**Status:** PRIP can create made-up records for both sides, plant known errors, find them with a SQL check, ask Claude to explain them and score the result against the answer key. A harder test, where some of the evidence is missing, is built and has not been scored yet.
 
 Everything in this project is made up: the asset manager, the funds, the prices and the errors. It is a learning project and not investment advice.
 
@@ -32,7 +32,7 @@ python -m prip.score
 pytest
 ```
 
-The first command that starts with `python -m` writes one clean month to `data/manager` and `data/custodian`. The second writes 40 test months to `data/cases` (30 with one planted error each and 10 clean) and the right answers to `data/answer_key.json`. `prip.check` compares the two sides and saves the breaks it finds in `data/results`, and `prip.score` marks them against the answer key. The same seed always gives the same files.
+The first command that starts with `python -m` writes one clean month to `data/manager` and `data/custodian`. The second writes 49 test months to `data/cases` (30 with one planted error each, 10 clean and 9 where the evidence is missing) and the right answers to `data/answer_key.json`. `prip.check` compares the two sides and saves the breaks it finds in `data/results`, and `prip.score` marks them against the answer key. The same seed always gives the same files.
 
 ## Ask Claude to explain the breaks
 
@@ -63,7 +63,7 @@ Claude chooses the cause from a list of eleven, including "not enough evidence",
 
 A perfect score is expected from the check, because I wrote both the errors and the check. It shows that the check follows the rules in the break catalogue. It does not show how PRIP would do on real records.
 
-Claude's score comes from an easy first test, with one known error in each month. The [results page](docs/Results.md) says what the score missed.
+These results are from run 1, which had the 30 planted and 10 clean months only. Claude's score comes from an easy first test, with one known error in each month. The [results page](docs/Results.md) says what the score missed.
 
 An earlier version of this project is kept at [prip-v0-archive](https://github.com/oluwaseguncakintajuwao/prip-v0-archive).
 

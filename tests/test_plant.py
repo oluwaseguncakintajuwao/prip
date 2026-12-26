@@ -11,7 +11,7 @@ from decimal import Decimal
 
 import pytest
 
-from prip.plant import BREAKS, CLEAN_MONTHS, TIMES_EACH, make_cases
+from prip.plant import BREAKS, CLEAN_MONTHS, NO_EVIDENCE, TIMES_EACH, make_cases
 
 
 def read(path):
@@ -62,7 +62,7 @@ def expected(entry):
 def test_each_error_is_planted_three_times(made):
     _, key = made
     counts = Counter(entry["break"] for entry in key)
-    assert counts == {**dict.fromkeys(BREAKS, TIMES_EACH), "clean": CLEAN_MONTHS}
+    assert counts == {**dict.fromkeys([*BREAKS, *NO_EVIDENCE], TIMES_EACH), "clean": CLEAN_MONTHS}
 
 
 def test_clean_months_have_no_differences(made):
@@ -111,6 +111,20 @@ def test_swapped_digits_divide_by_nine(made):
     for entry in key:
         if entry["break"] == "B08":
             assert Decimal(entry["differences"][0]["amount"]) % 9 == 0
+
+
+def test_missing_evidence_is_really_missing(made):
+    """The amount must not be in either side's entries or be explained by swapped digits."""
+    out, key = made
+    for entry in key:
+        amount = Decimal(entry["differences"][0]["amount"]) if "differences" in entry else None
+        if entry["break"] in ("N01", "N02"):
+            for side in ("manager", "custodian"):
+                rows = read(out / "cases" / entry["case"] / side / "entries.csv")
+                assert all(abs(Decimal(r["cash_usd"])) != abs(amount) for r in rows), entry
+                assert [int(r["entry"]) for r in rows] == list(range(1, len(rows) + 1))
+        if entry["break"] == "N03":
+            assert amount % 9 != 0
 
 
 def test_the_cases_do_not_give_the_answer_away(made):

@@ -1,10 +1,13 @@
 """Plant one known error in each test month and write the answer key.
 
 Each case is one month of records. The error goes into the manager's books
-only, and the custodian's records stay correct. Some months are left clean so
+only, and the custodian's balances stay correct. Some months are left clean so
 that false alarms can be counted.
 
-The ten errors are described in docs/Break_Catalogue.md.
+Nine more months have an error with the evidence missing, to see if the AI
+admits that it does not know the cause.
+
+All of them are described in docs/Break_Catalogue.md.
 
 Run it with:  python -m prip.plant --seed 1
 """
@@ -242,6 +245,44 @@ def waiting_to_settle(rng: random.Random, month: Month) -> Planted:
     return both, both, answer
 
 
+def missing_evidence(month: Month, event: Event, what: str) -> Planted:
+    """The manager misses an entry, and the custodian's file does not list it either."""
+    answer = Answer(
+        event.trade_date,
+        [Difference("cash", "", -event.cash)],
+        "none",
+        f"The records do not show the cause. (It was a missed {what}, but no entry says so.)",
+        "Ask the custodian what the amount is.",
+    )
+    return without(month, event), replace(month, unlisted=(event,)), answer
+
+
+def dividend_without_evidence(rng: random.Random, month: Month) -> Planted:
+    """N01: a missed dividend, with no dividend line in the custodian's entries."""
+    return missing_evidence(month, pick_event(rng, month, ["dividend"]), "dividend")
+
+
+def fee_without_evidence(rng: random.Random, month: Month) -> Planted:
+    """N02: a missed fee, with no fee line in the custodian's entries."""
+    return missing_evidence(month, pick_event(rng, month, ["fee"]), "fee")
+
+
+def opening_balance_without_evidence(rng: random.Random, month: Month) -> Planted:
+    """N03: an opening balance is wrong, and swapped digits cannot explain it."""
+    fund = pick(rng, [f for f in FUNDS if f != month.split_fund])
+    off_by = pick(rng, [n for n in range(-60, 61) if n % 9 != 0])
+    answer = Answer(
+        month.days[0],
+        [Difference("units", fund, Decimal(off_by))],
+        fund,
+        f"The records do not show why the {fund} opening balance is different.",
+        "Ask for the source document or ask the custodian.",
+    )
+    wrong = month.opening_units[fund] + off_by
+    manager = replace(month, opening_units={**month.opening_units, fund: wrong})
+    return manager, month, answer
+
+
 BREAKS: dict[str, Callable[[random.Random, Month], Planted]] = {
     "B01": missed_dividend,
     "B02": missed_split,
@@ -255,19 +296,32 @@ BREAKS: dict[str, Callable[[random.Random, Month], Planted]] = {
     "B10": waiting_to_settle,
 }
 
+NO_EVIDENCE: dict[str, Callable[[random.Random, Month], Planted]] = {
+    "N01": dividend_without_evidence,
+    "N02": fee_without_evidence,
+    "N03": opening_balance_without_evidence,
+}
+
 
 def make_cases(seed: int, out: Path) -> None:
-    """Write 30 months with one error each, 10 clean months and the answer key."""
+    """Write the test months and the answer key.
+
+    There are 30 months with one error each, 10 clean months and 9 months where
+    the evidence is missing.
+    """
     rng = random.Random(seed)
     planned = [*BREAKS] * TIMES_EACH + ["clean"] * CLEAN_MONTHS
     rng.shuffle(planned)  # so the case number gives nothing away
+    # These come last so that the first 40 cases are the same as in run 1. The AI
+    # is never shown the case number.
+    planned += [*NO_EVIDENCE] * TIMES_EACH
 
     key = []
     for number, break_id in enumerate(planned, start=1):
         month = make_month(rng.randint(1, 1_000_000_000))
         manager, custodian, answer = month, month, None
         if break_id != "clean":
-            manager, custodian, answer = BREAKS[break_id](rng, month)
+            manager, custodian, answer = {**BREAKS, **NO_EVIDENCE}[break_id](rng, month)
 
         case = f"case_{number:02}"
         write_records(out / "cases" / case / "manager", manager, by="trade_date")
@@ -297,6 +351,7 @@ def main() -> None:
     make_cases(args.seed, args.out)
     total = len(BREAKS) * TIMES_EACH
     print(f"{total} planted and {CLEAN_MONTHS} clean months written to {args.out}/cases")
+    print(f"{len(NO_EVIDENCE) * TIMES_EACH} more months have an error with the evidence missing")
     print(f"Answer key written to {args.out}/answer_key.json")
 
 

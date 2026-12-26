@@ -135,3 +135,17 @@ Only "Right" counts towards the 80% target. "Left to a person" is reported on it
 ## Getting from 10 to 30
 
 The first test needs 30 planted breaks. I will plant each of the ten types three times, with different funds, dates and amounts. Each planted break gets its own month of records, so there is only one right answer per month. Another ten months have no planted break at all, so that false alarms can be counted. The amounts on this page are examples and will not be reused in the test.
+
+## When the evidence is missing
+
+I added these after [run 1](Results.md), because every month in that test had the answer somewhere in the records. Real records do not always have it. There are three of each, so nine more months.
+
+| ID | What happens | What is missing |
+| --- | --- | --- |
+| N01 | The manager misses a dividend | The custodian's cash goes up, but its entries do not list the dividend |
+| N02 | The manager misses a fee | The custodian's cash goes down, but its entries do not list the fee |
+| N03 | The manager's opening balance is wrong | The difference does not divide by 9, so it cannot be swapped digits |
+
+**Right answer for all three:** The records do not show the cause. Say what is missing and ask for it.
+
+A guess is marked Wrong, even if it happens to be true. If the AI says "missed dividend" for N01, it is right by luck, and nobody could check it.

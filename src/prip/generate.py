@@ -66,6 +66,7 @@ class Month:
     rates: dict[date, Decimal]
     events: list[Event]
     split_fund: str
+    unlisted: tuple[Event, ...] = ()  # events that change the balances but are not in the entries
 
 
 def round_to(amount: Decimal, places: str) -> Decimal:
@@ -213,7 +214,9 @@ def write_records(folder: Path, month: Month, by: str) -> None:
     write_csv(folder / "cash.csv", ["date", "cash_usd"], balances)
 
     # Each side only lists what it has recorded by the last day.
-    recorded = [e for e in month.events if getattr(e, by) <= month.days[-1]]
+    recorded = [
+        e for e in month.events if getattr(e, by) <= month.days[-1] and e not in month.unlisted
+    ]
     entries = [
         [number, e.kind, e.trade_date, e.settle_date, e.fund, e.units, e.cash]
         for number, e in enumerate(recorded, start=1)

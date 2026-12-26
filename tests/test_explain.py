@@ -17,7 +17,7 @@ from prip.score import EXPECTED, score_explanations
 
 @pytest.fixture(scope="module", params=[1, 2, 3])
 def made(request, tmp_path_factory):
-    """Make 40 cases, run the check and write the questions with the key hidden."""
+    """Make 49 cases, run the check and write the questions with the key hidden."""
     folder = tmp_path_factory.mktemp("data")
     make_cases(request.param, folder)
     key = folder / "answer_key.json"
@@ -106,11 +106,11 @@ def test_right_answers_get_full_marks(made):
     answers = {}
     for a in key:
         if a["break"] != "clean":
-            cause, action = EXPECTED[a["break"]]
+            cause, action = EXPECTED.get(a["break"], ("not_enough_evidence", "ask_custodian"))
             answer = {"cause": cause, "action": action, "fund": a["fund"], "entries": []}
             answers[a["case"]] = {"question": questions[a["case"]], "answer": answer}
     marks = mark(folder, answers)
-    assert len(marks) == 30
+    assert len(marks) == 39
     assert {m["mark"] for m in marks} == {"Right"}
 
 
@@ -140,3 +140,15 @@ def test_answers_to_old_questions_are_not_marked(made):
     folder, questions, _ = made
     answers = {c: {"question": "an older question", "answer": DIVIDEND} for c in questions}
     assert {m["mark"] for m in mark(folder, answers)} == {"Not asked"}
+
+
+def test_a_guess_without_evidence_is_wrong(made):
+    """The guess is the true cause here, but nothing in the records shows it."""
+    folder, questions, key = made
+    answers = {}
+    for a in key:
+        if a["break"] == "N01":
+            answer = {**DIVIDEND, "entries": []}
+            answers[a["case"]] = {"question": questions[a["case"]], "answer": answer}
+    marks = [m for m in mark(folder, answers) if m["break"] == "N01"]
+    assert [m["mark"] for m in marks] == ["Wrong"] * 3

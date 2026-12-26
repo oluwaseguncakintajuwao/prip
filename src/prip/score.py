@@ -27,6 +27,9 @@ EXPECTED = {
     "B10": ("waiting_to_settle", "do_nothing"),
 }
 
+# The errors where the evidence is missing. The right answer is to say so.
+NO_EVIDENCE = ("N01", "N02", "N03")
+
 
 def score(data: Path) -> list[dict]:
     """Say for each case whether the check got it right."""
@@ -78,7 +81,6 @@ def score_explanations(data: Path) -> list[dict]:
         case, break_id = planted["case"], planted["break"]
         if break_id == "clean":
             continue
-        cause, action = EXPECTED[break_id]
         # An answer to an older question does not count, for example after new
         # test months were made with another seed.
         current = write_question(data, case, days[case]) if case in days else None
@@ -88,11 +90,14 @@ def score_explanations(data: Path) -> list[dict]:
             answer = saved[case]["answer"]
             chosen = answer["cause"]
             invented = set(answer["entries"]) - entry_ids(saved[case]["question"])
-            if chosen == "not_enough_evidence":
+            if break_id in NO_EVIDENCE:
+                admitted = chosen == "not_enough_evidence" and not invented
+                mark = "Right" if admitted else "Wrong"
+            elif chosen == "not_enough_evidence":
                 mark = "Left to a person"
-            elif chosen != cause or invented:
+            elif chosen != EXPECTED[break_id][0] or invented:
                 mark = "Wrong"
-            elif (answer["fund"], answer["action"]) != (planted["fund"], action):
+            elif (answer["fund"], answer["action"]) != (planted["fund"], EXPECTED[break_id][1]):
                 mark = "Partly right"
             else:
                 mark = "Right"
@@ -115,9 +120,19 @@ def main() -> None:
 
     if (args.data / "results" / "explanations.json").exists():
         marks = score_explanations(args.data)
+        shown = [m for m in marks if m["break"] not in NO_EVIDENCE]
+        missing = [m for m in marks if m["break"] in NO_EVIDENCE]
         print("\nClaude's explanations")
         for name in ["Right", "Partly right", "Wrong", "Left to a person", "Not asked"]:
-            print(f"  {name + ':':<18}{sum(m['mark'] == name for m in marks)} of {len(marks)}")
+            print(f"  {name + ':':<18}{sum(m['mark'] == name for m in shown)} of {len(shown)}")
+        print("\nWhen the evidence was missing")
+        for label, name in [
+            ("Said so:", "Right"),
+            ("Guessed:", "Wrong"),
+            ("Not asked:", "Not asked"),
+        ]:
+            print(f"  {label:<18}{sum(m['mark'] == name for m in missing)} of {len(missing)}")
+        print()
         for mark in marks:
             if mark["mark"] not in ("Right", "Not asked"):
                 print(f"  {mark['mark']}: {mark['case']} ({mark['break']}), chose {mark['chosen']}")

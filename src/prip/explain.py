@@ -38,8 +38,11 @@ How the records work:
 - The manager records a trade on its trade date. The custodian records it on its
   settlement date, one business day later. Until then the trade is waiting to
   settle, which is normal.
-- "Left over" is the difference after trades waiting to settle are taken out.
-  Explain what is left over. If nothing is left over, explain the difference.
+- The custodian's records are treated as correct. Any error is in the manager's
+  books.
+- "break" is the part of a difference that trades waiting to settle do not
+  explain. Explain only the rows where break is not 0. If break is 0 in every
+  row, the cause is waiting_to_settle.
 - Units are negative for a sale. For a split, units are the units added.
 - Entry IDs starting with M are the manager's. IDs starting with C are the
   custodian's. The two sides number their entries separately.
@@ -62,11 +65,13 @@ Your answer:
   should have been booked to. Use none for a fee or an exchange rate.
 - entries: the IDs of the entries that support your answer. Leave it empty if no
   entry does. Never give an ID that is not in the records.
-- explanation: two or three plain sentences for a colleague. Use only facts from
-  the records. If the evidence points to a cause without proving it, say "most
-  likely".
-- If the records do not show the cause, choose not_enough_evidence and say what
-  is missing. That is better than a guess.
+- explanation: two or three plain sentences for a colleague. Start with the cause.
+  Use only facts from the records. Do not mention trades waiting to settle unless
+  they are the cause. If the evidence points to a cause without proving it, say
+  "most likely".
+- Choose a cause only if something in the records shows it. An amount or a date
+  that looks typical is not enough. If the records do not show the cause, choose
+  not_enough_evidence and say what is missing. That is better than a guess.
 """
 
 
@@ -134,7 +139,7 @@ def find_questions(data: Path) -> dict[str, str]:
 def write_question(data: Path, case: str, day: str) -> str:
     """Put the evidence for one case into plain text. Nothing after `day` is included."""
     folder = data / "cases" / case
-    lines = [f"Date: {day}", "", "DIFFERENCES", "field,fund,manager,custodian,difference,left_over"]
+    lines = [f"Date: {day}", "", "DIFFERENCES", "field,fund,manager,custodian,difference,break"]
     for row in read(data / "results" / "daily.csv"):
         if row["case_id"] == case and row["date"] == day:
             numbers = [row[c] for c in ("manager", "custodian", "difference", "break_amount")]

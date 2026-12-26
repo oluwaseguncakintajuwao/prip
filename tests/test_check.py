@@ -12,7 +12,7 @@ from prip.score import score
 
 @pytest.fixture(scope="module", params=[1, 2, 3])
 def data(request, tmp_path_factory):
-    """Make 40 cases, then run the check while the answer key is out of reach."""
+    """Make 49 cases, then run the check while the answer key is out of reach."""
     folder = tmp_path_factory.mktemp("data")
     make_cases(request.param, folder)
     key = folder / "answer_key.json"
@@ -24,7 +24,7 @@ def data(request, tmp_path_factory):
 
 def test_every_case_is_right(data):
     marks = score(data)
-    assert len(marks) == 40
+    assert len(marks) == 49
     assert [m for m in marks if not m["right"]] == []
 
 

@@ -52,7 +52,10 @@ These are my starting targets. I may change them, and if I do I will write down 
 | Planted breaks found by the checks | 30 out of 30 |
 | False alarms on days with no planted break | 0 |
 | AI explanations with the right cause | At least 24 out of 30 (80%) |
+| Admits it does not know when the evidence is missing | At least 8 out of 9 |
 | Someone else can run it | One command, using only the README |
+
+I added the target for missing evidence on 26 December 2026, after run 1 and before testing it. It is higher than 80% because a confident guess can do more harm than no answer.
 
 I have not set a due date for the first version. I will publish it once it meets these targets.
 
