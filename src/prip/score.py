@@ -70,6 +70,38 @@ def entry_ids(question: str) -> set[str]:
     return set(re.findall(r"^[MC][0-9]+(?=,)", question, flags=re.MULTILINE))
 
 
+def new_numbers(question: str, explanation: str) -> list[str]:
+    """Return numbers in the explanation that are not in the evidence.
+
+    Numbers should come from code, so a person should look at each of these. Some
+    are harmless, such as the 2 and 1 in "2-for-1 split".
+    """
+    values = re.findall(r"(?<![^,\n])-?[0-9]+(?:\.[0-9]+)?(?![^,\n])", question)
+    known = {abs(Decimal(value)) for value in values}
+    text = re.sub(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", " ", explanation)  # leave out dates
+    # The letters in front rule out fund codes and entry IDs, such as F07 and M4.
+    found = re.findall(r"(?<![A-Za-z0-9.,])[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?(?![A-Za-z0-9])", text)
+    return sorted({n for n in found if Decimal(n.replace(",", "")) not in known})
+
+
+def check_wording(data: Path) -> list[str]:
+    """List wording problems that code can find. A person still reads every answer."""
+    saved = json.loads((data / "results" / "explanations.json").read_text(encoding="utf-8"))
+    problems = []
+    for mark in score_explanations(data):
+        if mark["mark"] == "Not asked":
+            continue
+        result = saved[mark["case"]]
+        text = result["answer"]["explanation"]
+        labels = sorted(set(re.findall(r"[A-Za-z]+(?:_[a-z]+)+", text)))
+        numbers = new_numbers(result["question"], text)
+        if labels:
+            problems.append(f"{mark['case']}: computer label ({', '.join(labels)})")
+        if numbers:
+            problems.append(f"{mark['case']}: number not in the evidence ({', '.join(numbers)})")
+    return problems
+
+
 def score_explanations(data: Path) -> list[dict]:
     """Mark Claude's answers using the four scores in the break catalogue."""
     key = json.loads((data / "answer_key.json").read_text(encoding="utf-8"))
@@ -136,6 +168,10 @@ def main() -> None:
         for mark in marks:
             if mark["mark"] not in ("Right", "Not asked"):
                 print(f"  {mark['mark']}: {mark['case']} ({mark['break']}), chose {mark['chosen']}")
+        problems = check_wording(args.data)
+        print(f"\nWording to look at: {len(problems)}")
+        for problem in problems:
+            print(f"  {problem}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,44 @@
+# GitHub runs these steps on its own computer after every push.
+# Nothing here contacts Claude, so it is free and needs no API key.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read # this job can read the repository but cannot change it
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install PRIP
+        run: pip install -e ".[dev]"
+
+      - name: Check the code style
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Run the tests
+        run: pytest
+
+      - name: Run the SQL check from start to finish
+        run: |
+          python -m prip.plant --seed 1
+          python -m prip.check
+          python -m prip.score

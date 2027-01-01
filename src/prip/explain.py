@@ -69,6 +69,9 @@ Your answer:
   Use only facts from the records. Do not mention trades waiting to settle unless
   they are the cause. If the evidence points to a cause without proving it, say
   "most likely".
+- In the explanation, write the cause in everyday words, for example "missed
+  dividend" and never "missed_dividend".
+- Do not work out new numbers. Use only numbers that are in the records.
 - Choose a cause only if something in the records shows it. An amount or a date
   that looks typical is not enough. If the records do not show the cause, choose
   not_enough_evidence and say what is missing. That is better than a guess.
@@ -154,6 +157,10 @@ def write_question(data: Path, case: str, day: str) -> str:
         ("manager", "M", "trade_date"),
         ("custodian", "C", "settle_date"),
     ]:
+        lines += ["", f"{side.upper()} CASH", "date,cash_usd"]
+        for row in read(folder / side / "cash.csv"):
+            if row["date"] in shown:
+                lines.append(",".join(row.values()))
         lines += ["", f"{side.upper()} BALANCES", "date,fund,units,price_usd,usd_to_cad"]
         for row in read(folder / side / "positions.csv"):
             if row["date"] in shown:

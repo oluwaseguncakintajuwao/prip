@@ -12,7 +12,7 @@ import pytest
 from prip.check import run_check, save
 from prip.explain import Answer, cost, explain, find_questions, write_question
 from prip.plant import make_cases
-from prip.score import EXPECTED, score_explanations
+from prip.score import EXPECTED, new_numbers, score_explanations
 
 
 @pytest.fixture(scope="module", params=[1, 2, 3])
@@ -152,3 +152,16 @@ def test_a_guess_without_evidence_is_wrong(made):
             answers[a["case"]] = {"question": questions[a["case"]], "answer": answer}
     marks = [m for m in mark(folder, answers) if m["break"] == "N01"]
     assert [m["mark"] for m in marks] == ["Wrong"] * 3
+
+
+@pytest.mark.parametrize(
+    "explanation, expected",
+    [
+        ("The F04 price is 0.20 too high.", []),
+        ("0.2 x 2215 units gives about 443 USD.", ["443"]),
+        ("Entry C9 on 2026-11-12 shows $1,812.82.", []),
+    ],
+)
+def test_new_numbers(explanation, expected):
+    evidence = "price,F04,83.6,83.4,0.2,0.2\n2026-11-30,F04,2215,83.60\nC9,dividend,F08,0,1812.82"
+    assert new_numbers(evidence, explanation) == expected

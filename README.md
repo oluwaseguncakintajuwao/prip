@@ -1,5 +1,7 @@
 # PRIP: Portfolio Risk Intelligence Platform
 
+[![Tests](https://github.com/oluwaseguncakintajuwao/prip/actions/workflows/tests.yml/badge.svg)](https://github.com/oluwaseguncakintajuwao/prip/actions/workflows/tests.yml)
+
 PRIP compares an asset manager's books with the custodian's records, finds where they disagree, and asks an AI to explain why. A person makes the final decision, and I keep score of how often the AI was right.
 
 **Status:** PRIP can create made-up records for both sides, plant known errors, find them with a SQL check, ask Claude to explain them and score the result against the answer key. It has been tested twice, and the second test included months where the evidence was missing.
@@ -51,7 +53,7 @@ python -m prip.score
 
 The first command prints the evidence for one case without sending it. The second asks Claude about that case, and the third asks about every case and shows what it cost. Claude sees the differences, the balances and the entries up to that day. It never sees the answer key.
 
-Claude chooses the cause from a list of eleven, including "not enough evidence", so the score shows how well it picks from known causes. The amounts come from the SQL check. The score looks at the cause, the fund, the action and whether the entries Claude points to really exist. I read the written explanations myself.
+Claude chooses the cause from a list of eleven, including "not enough evidence", so the score shows how well it picks from known causes. The amounts come from the SQL check. The score looks at the cause, the fund, the action and whether the entries Claude points to really exist. It also lists wording to look at, such as a number that is not in the evidence. I read the written explanations myself.
 
 ## Results so far
 
