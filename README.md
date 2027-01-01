@@ -53,7 +53,15 @@ python -m prip.score
 
 The first command prints the evidence for one case without sending it. The second asks Claude about that case, and the third asks about every case and shows what it cost. Claude sees the differences, the balances and the entries up to that day. It never sees the answer key.
 
-Claude chooses the cause from a list of eleven, including "not enough evidence", so the score shows how well it picks from known causes. The amounts come from the SQL check. The score looks at the cause, the fund, the action and whether the entries Claude points to really exist. It also lists wording to look at, such as a number that is not in the evidence. I read the written explanations myself.
+Claude chooses the cause from a list of eleven, including "not enough evidence", so the score shows how well it picks from known causes. The amounts come from the SQL check. The score looks at the cause, the fund, the action and whether the entries Claude points to really exist. It also lists wording to look at, such as a number that is not in the evidence.
+
+The score cannot tell if a sentence is true, so a person decides on each explanation:
+
+```bash
+python -m prip.review --name YourName
+```
+
+It shows one explanation at a time with its evidence, and I accept it, edit it or reject it. Every decision is saved with the name, the time and the reason. Earlier decisions are never changed or deleted.
 
 ## Results so far
 

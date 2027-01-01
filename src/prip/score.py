@@ -12,6 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from prip.explain import find_questions, read, write_question
+from prip.review import load_reviews
 
 # The cause and action Claude should choose for each planted error.
 EXPECTED = {
@@ -137,6 +138,41 @@ def score_explanations(data: Path) -> list[dict]:
     return marks
 
 
+def print_explanations(data: Path) -> None:
+    """Print how Claude did and what a person decided."""
+    marks = score_explanations(data)
+    asked = [m for m in marks if m["mark"] != "Not asked"]
+    print("\nClaude's explanations")
+    if not asked:
+        # Without this, a list of zeros could look like a good result.
+        print("  Nothing to score. Claude has not answered for these months yet.")
+        print("  Run python -m prip.explain first.")
+        return
+
+    shown = [m for m in marks if m["break"] not in NO_EVIDENCE]
+    missing = [m for m in marks if m["break"] in NO_EVIDENCE]
+    for name in ["Right", "Partly right", "Wrong", "Left to a person", "Not asked"]:
+        print(f"  {name + ':':<18}{sum(m['mark'] == name for m in shown)} of {len(shown)}")
+    print("\nWhen the evidence was missing")
+    for label, name in [("Said so:", "Right"), ("Guessed:", "Wrong"), ("Not asked:", "Not asked")]:
+        print(f"  {label:<18}{sum(m['mark'] == name for m in missing)} of {len(missing)}")
+    for mark in asked:
+        if mark["mark"] != "Right":
+            print(f"  {mark['mark']}: {mark['case']} ({mark['break']}), chose {mark['chosen']}")
+
+    problems = check_wording(data)
+    print(f"\nWording to look at: {len(problems)} ({len(asked)} answers checked)")
+    for problem in problems:
+        print(f"  {problem}")
+
+    reviews = load_reviews(data)
+    print("\nDecisions by a person")
+    for decision in ["accepted", "edited", "rejected"]:
+        count = sum(r["decision"] == decision for r in reviews.values())
+        print(f"  {decision.capitalize() + ':':<18}{count} of {len(asked)}")
+    print(f"  {'Not reviewed:':<18}{len(asked) - len(reviews)} of {len(asked)}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Mark the results against the answer key.")
     parser.add_argument("--data", type=Path, default=Path("data"), help="folder to work in")
@@ -151,27 +187,7 @@ def main() -> None:
             print(f"  Wrong: {mark['case']} ({mark['break']})")
 
     if (args.data / "results" / "explanations.json").exists():
-        marks = score_explanations(args.data)
-        shown = [m for m in marks if m["break"] not in NO_EVIDENCE]
-        missing = [m for m in marks if m["break"] in NO_EVIDENCE]
-        print("\nClaude's explanations")
-        for name in ["Right", "Partly right", "Wrong", "Left to a person", "Not asked"]:
-            print(f"  {name + ':':<18}{sum(m['mark'] == name for m in shown)} of {len(shown)}")
-        print("\nWhen the evidence was missing")
-        for label, name in [
-            ("Said so:", "Right"),
-            ("Guessed:", "Wrong"),
-            ("Not asked:", "Not asked"),
-        ]:
-            print(f"  {label:<18}{sum(m['mark'] == name for m in missing)} of {len(missing)}")
-        print()
-        for mark in marks:
-            if mark["mark"] not in ("Right", "Not asked"):
-                print(f"  {mark['mark']}: {mark['case']} ({mark['break']}), chose {mark['chosen']}")
-        problems = check_wording(args.data)
-        print(f"\nWording to look at: {len(problems)}")
-        for problem in problems:
-            print(f"  {problem}")
+        print_explanations(args.data)
 
 
 if __name__ == "__main__":
